@@ -9,7 +9,7 @@ can be the same organization; in that case, the two tenant boxes represent
 different responsibilities within one tenant.
 
 ```mermaid
-flowchart LR
+flowchart TB
     U["Business user"] -->|Uses| APP["Business application<br/>UI and confidential backend"]
 
     subgraph DEV["Developer / owning tenant"]

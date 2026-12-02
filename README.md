@@ -24,6 +24,14 @@ Home/End. **Reading view** shows every slide; **Print / PDF** prints the whole d
 With JavaScript disabled, all slides remain readable. Billing guidance is
 educational and does not configure billing or change the trial app.
 
+## PowerShell REST walkthrough
+
+To test token acquisition, container creation/listing, file upload, and deletion
+with raw Microsoft Graph REST calls from PowerShell 7 (app-only **and** delegated
+flows, including the required Entra app registration settings), follow the
+[PowerShell REST guide](docs/sharepoint-embedded-powershell-rest-guide.md).
+It is optional and independent of the web app below.
+
 ## Development environment
 
 Open this repository in VS Code and choose **Dev Containers: Reopen in Container**

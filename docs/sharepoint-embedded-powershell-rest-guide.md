@@ -18,8 +18,7 @@ flows, so the delegated flow here deliberately uses the authorization code
 flow with a client secret.
 
 > **Assumptions.** The container type already exists and is registered in this
-> tenant, and you know its owning app. Use a dedicated test tenant and a
-> **trial** container type. Commands are written for **Windows PowerShell 5.1**
+> tenant, and you know its owning app. Commands are written for **Windows PowerShell 5.1**
 > (`powershell.exe`) and use its built-in cmdlets and .NET Framework APIs.
 
 ## Contents
@@ -42,8 +41,8 @@ From the SharePoint Embedded VS Code extension or Entra admin center, note:
 | Value | Where to find it |
 | --- | --- |
 | Directory (tenant) ID | Entra admin center > **Overview** |
-| Application (client) ID of the owning app | **App registrations** > your app > **Overview** |
-| Container type ID | VS Code extension > container type > **Copy container type ID** |
+| Application (client) ID of the owning app | Entra admin center > **App registrations** > your app > **Overview** |
+| Container type ID | SharePoint Admin > SharePoint Embedded > Apps > click on App Name -> **SharePoint Embedded app ID** or VS Code extension > container type > **Copy container type ID** |
 | Test user (for delegated flow) | A tenant user with a SharePoint/OneDrive license |
 
 All three IDs are GUIDs. Do not use a SharePoint site URL.

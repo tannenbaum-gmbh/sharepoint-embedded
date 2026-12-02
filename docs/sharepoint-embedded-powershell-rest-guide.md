@@ -19,8 +19,8 @@ flow with a client secret.
 
 > **Assumptions.** The container type already exists and is registered in this
 > tenant, and you know its owning app. Use a dedicated test tenant and a
-> **trial** container type. Commands are written for **PowerShell 7.2 or later**
-> (`pwsh`); Windows PowerShell 5.1 is not supported by these snippets.
+> **trial** container type. Commands are written for **Windows PowerShell 5.1**
+> (`powershell.exe`) and use its built-in cmdlets and .NET Framework APIs.
 
 ## Contents
 
@@ -159,12 +159,13 @@ least:
 
 ## 4. Prepare the PowerShell session
 
-Start `pwsh` and keep the **same session** for all following steps. Paste the
+Start `powershell.exe` and keep the **same session** for all following steps. Paste the
 blocks in order. Avoid `Start-Transcript` while secrets or tokens are in memory.
 
 ```powershell
-$PSVersionTable.PSVersion   # must be 7.2 or later
+$PSVersionTable.PSVersion   # must be 5.1
 $ErrorActionPreference = 'Stop'
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 $TenantId        = '<tenant-guid>'
 $ClientId        = '<owning-app-client-id-guid>'
@@ -183,13 +184,25 @@ $GraphRoot     = 'https://graph.microsoft.com/v1.0'
 $TokenEndpoint = "https://login.microsoftonline.com/$TenantId/oauth2/v2.0/token"
 ```
 
-Define three small helpers. `Invoke-Graph` only sends the bearer token to
+Define the helpers below. `ConvertTo-PlainText` replaces the
+`ConvertFrom-SecureString -AsPlainText` option that is unavailable in 5.1.
+Secrets and tokens remain `SecureString` values between requests, but must
+briefly become plaintext in memory for HTTP requests and local JWT decoding.
+Do not print or log those plaintext values.
+
+`Invoke-Graph` uses an explicit `Authorization` header because 5.1 does not
+support `Invoke-RestMethod -Authentication Bearer -Token`. It only sends the bearer token to
 `https://graph.microsoft.com/v1.0/`, refuses redirects, and prints Graph's error
 body on failure. `Get-GraphCollection` follows `@odata.nextLink` paging.
 `Show-TokenClaims` decodes the JWT payload locally (without validating it) so you can
 see whether a token is app-only or delegated; it never sends the token anywhere.
 
 ```powershell
+function ConvertTo-PlainText {
+    param([Parameter(Mandatory)][securestring]$Value)
+    [Net.NetworkCredential]::new('', $Value).Password
+}
+
 function Invoke-Graph {
     param(
         [Parameter(Mandatory)][string]$Method,
@@ -207,14 +220,14 @@ function Invoke-Graph {
     $request = @{
         Method             = $Method
         Uri                = $target
-        Authentication     = 'Bearer'
-        Token              = $Token
+        Headers            = @{ Authorization = 'Bearer ' + (ConvertTo-PlainText -Value $Token) }
         MaximumRedirection = 0
         TimeoutSec         = 60
     }
     if ($PSBoundParameters.ContainsKey('Body')) {
-        $request.Body = if ($Body -is [string]) { $Body } else { $Body | ConvertTo-Json -Depth 10 }
-        $request.ContentType = $ContentType
+        $json = if ($Body -is [string]) { $Body } else { $Body | ConvertTo-Json -Depth 10 }
+        $request.Body = [Text.Encoding]::UTF8.GetBytes($json)
+        $request.ContentType = "$ContentType; charset=utf-8"
     }
     if ($InFile) {
         $request.InFile = $InFile
@@ -223,7 +236,15 @@ function Invoke-Graph {
     try {
         Invoke-RestMethod @request
     } catch {
-        throw "Graph $Method $($target.AbsolutePath) failed: $($_.Exception.Message) $($_.ErrorDetails.Message)"
+        $errorMessage = $_.Exception.Message
+        $errorBody = $_.ErrorDetails.Message
+        if (-not $errorBody -and $_.Exception.Response) {
+            $reader = [IO.StreamReader]::new($_.Exception.Response.GetResponseStream())
+            try { $errorBody = $reader.ReadToEnd() } finally { $reader.Dispose() }
+        }
+        throw "Graph $Method $($target.AbsolutePath) failed: $errorMessage $errorBody"
+    } finally {
+        $request.Headers.Clear()
     }
 }
 
@@ -241,7 +262,7 @@ function Get-GraphCollection {
 
 function Show-TokenClaims {
     param([Parameter(Mandatory)][securestring]$Token)
-    $payload = (ConvertFrom-SecureString $Token -AsPlainText).Split('.')[1].Replace('-', '+').Replace('_', '/')
+    $payload = (ConvertTo-PlainText -Value $Token).Split('.')[1].Replace('-', '+').Replace('_', '/')
     switch ($payload.Length % 4) { 2 { $payload += '==' } 3 { $payload += '=' } }
     $claims = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($payload)) | ConvertFrom-Json
     [pscustomobject]@{
@@ -251,7 +272,7 @@ function Show-TokenClaims {
         User       = $claims.upn
         Roles      = $claims.roles -join ' '
         Scopes     = $claims.scp
-        ExpiresUtc = [DateTimeOffset]::FromUnixTimeSeconds($claims.exp).UtcDateTime
+        ExpiresUtc = ([datetime]'1970-01-01T00:00:00Z').ToUniversalTime().AddSeconds($claims.exp)
     }
 }
 
@@ -277,7 +298,7 @@ all *consented application permissions*; you cannot pick individual ones.
 $tokenResponse = Invoke-RestMethod -Method POST -Uri $TokenEndpoint -MaximumRedirection 0 `
     -ContentType 'application/x-www-form-urlencoded' -Body @{
         client_id     = $ClientId
-        client_secret = ConvertFrom-SecureString $ClientSecret -AsPlainText
+        client_secret = ConvertTo-PlainText -Value $ClientSecret
         scope         = 'https://graph.microsoft.com/.default'
         grant_type    = 'client_credentials'
     }
@@ -445,9 +466,15 @@ $RedirectUri   = 'http://localhost'
 $DelegatedScope = 'openid profile https://graph.microsoft.com/FileStorageContainer.Selected'
 
 $verifierBytes = [byte[]]::new(32)
-[Security.Cryptography.RandomNumberGenerator]::Fill($verifierBytes)
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+try { $rng.GetBytes($verifierBytes) } finally { $rng.Dispose() }
 $CodeVerifier  = ConvertTo-Base64Url $verifierBytes
-$CodeChallenge = ConvertTo-Base64Url ([Security.Cryptography.SHA256]::HashData([Text.Encoding]::ASCII.GetBytes($CodeVerifier)))
+$sha256 = [Security.Cryptography.SHA256]::Create()
+try {
+    $CodeChallenge = ConvertTo-Base64Url ($sha256.ComputeHash([Text.Encoding]::ASCII.GetBytes($CodeVerifier)))
+} finally {
+    $sha256.Dispose()
+}
 $State         = [guid]::NewGuid().ToString()
 
 $authorizeQuery = [ordered]@{
@@ -491,7 +518,7 @@ Remove-Variable redirected, response
 $tokenResponse = Invoke-RestMethod -Method POST -Uri $TokenEndpoint -MaximumRedirection 0 `
     -ContentType 'application/x-www-form-urlencoded' -Body @{
         client_id     = $ClientId
-        client_secret = ConvertFrom-SecureString $ClientSecret -AsPlainText
+        client_secret = ConvertTo-PlainText -Value $ClientSecret
         grant_type    = 'authorization_code'
         code          = $AuthCode
         redirect_uri  = $RedirectUri
@@ -614,6 +641,8 @@ Remove-Item $TestFile -ErrorAction SilentlyContinue
 
 | Symptom | Likely cause |
 | --- | --- |
+| `A parameter cannot be found` for `Authentication`, `Token`, or `AsPlainText` on `ConvertFrom-SecureString` | A PowerShell 7 snippet was mixed in; use the helpers in step 4 and rerun the dependent steps. |
+| `Could not create SSL/TLS secure channel` | Run the TLS 1.2 setup in step 4; also check Windows/.NET updates and any HTTPS-inspecting proxy. Do not disable certificate validation. |
 | `AADSTS7000215` invalid client secret | Copied the *Secret ID* instead of the *Value*, or the secret expired. |
 | `AADSTS50011` redirect URI mismatch | `http://localhost` not registered under the **Web** platform, or a trailing `/` differs. |
 | `AADSTS65001` consent required | Delegated permission not consented; grant admin consent (step 2.4). |
@@ -631,6 +660,7 @@ Remove-Item $TestFile -ErrorAction SilentlyContinue
 
 ## References
 
+- [Invoke-RestMethod (Windows PowerShell 5.1)](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/invoke-restmethod?view=powershell-5.1)
 - [Configure authentication and authorization](https://learn.microsoft.com/en-us/sharepoint/dev/embedded/build/configure-authentication-authorization)
 - [Register application permissions](https://learn.microsoft.com/en-us/sharepoint/dev/embedded/build/register-application-permissions)
 - [Create and manage containers](https://learn.microsoft.com/en-us/sharepoint/dev/embedded/build/create-manage-containers)

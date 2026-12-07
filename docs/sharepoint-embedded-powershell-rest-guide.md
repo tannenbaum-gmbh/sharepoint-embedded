@@ -192,7 +192,10 @@ Do not print or log those plaintext values.
 `Invoke-Graph` uses an explicit `Authorization` header because 5.1 does not
 support `Invoke-RestMethod -Authentication Bearer -Token`. It only sends the bearer token to
 `https://graph.microsoft.com/v1.0/`, refuses redirects, and prints Graph's error
-body on failure. `Get-GraphCollection` follows `@odata.nextLink` paging.
+body directly to the host on failure, then rethrows the original error. This
+avoids relying on PowerShell's formatted error display to show the full body
+and keeps diagnostics out of the success pipeline.
+`Get-GraphCollection` follows `@odata.nextLink` paging.
 `Show-TokenClaims` decodes the JWT payload locally (without validating it) so you can
 see whether a token is app-only or delegated; it never sends the token anywhere.
 
@@ -233,15 +236,29 @@ function Invoke-Graph {
         $request.ContentType = $ContentType
     }
     try {
-        Invoke-RestMethod @request
+        Invoke-RestMethod @request -ErrorAction Stop
     } catch {
         $errorMessage = $_.Exception.Message
         $errorBody = $_.ErrorDetails.Message
         if (-not $errorBody -and $_.Exception.Response) {
-            $reader = [IO.StreamReader]::new($_.Exception.Response.GetResponseStream())
-            try { $errorBody = $reader.ReadToEnd() } finally { $reader.Dispose() }
+            try {
+                $stream = $_.Exception.Response.GetResponseStream()
+                if ($stream) {
+                    if ($stream.CanSeek) { $stream.Position = 0 }
+                    $reader = [IO.StreamReader]::new($stream)
+                    try { $errorBody = $reader.ReadToEnd() } finally { $reader.Dispose() }
+                }
+            } catch {
+                Write-Warning "Could not read the Graph error response body: $($_.Exception.Message)"
+            }
         }
-        throw "Graph $Method $($target.AbsolutePath) failed: $errorMessage $errorBody"
+        Write-Host "Graph $Method $($target.AbsolutePath) failed: $errorMessage" -ForegroundColor Red
+        if ($errorBody) {
+            Write-Host $errorBody -ForegroundColor Red
+        } else {
+            Write-Host 'No response body was available.' -ForegroundColor Red
+        }
+        throw
     } finally {
         $request.Headers.Clear()
     }
@@ -656,6 +673,7 @@ Remove-Item $TestFile -ErrorAction SilentlyContinue
 | `400` on container list | `$filter=containerTypeId eq ...` missing. |
 | Create fails on trial | Five-container limit reached (active + recycled); purge with step 9. |
 | `Refusing to send the token...` | `Invoke-Graph` blocked a non-Graph URL by design. |
+| Graph error body is missing or shortened in the error display | Redefine `Invoke-Graph` using step 4. It prints the body separately before rethrowing the original error. To inspect the latest error without the default error formatting, use `$Error[0].Exception.Message` and `$Error[0].ErrorDetails.Message`. A response body is not always available, for example on a connection failure. |
 
 ## References
 

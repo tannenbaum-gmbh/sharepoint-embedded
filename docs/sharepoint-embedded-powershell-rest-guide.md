@@ -444,7 +444,15 @@ uses sequential chunks smaller than 60 MiB. Non-final chunks must be a multiple
 of 320 KiB; the helper uses 10 MiB (32 x 320 KiB), with a shorter final chunk
 when necessary.
 
-Only the session-creation request goes through `Invoke-Graph`. The returned
+The helper first resolves the root folder's driveItem ID, then creates the
+session with the documented
+`/drives/{driveId}/items/{parentItemId}:/{fileName}:/createUploadSession` route.
+The filename is supplied in the URL. The request body contains only
+`item.@microsoft.graph.conflictBehavior = 'replace'`; omit the redundant
+`item.name` property. In this walkthrough's tenant, including it caused
+`400 invalidRequest`, while the minimal body succeeded. Changing only the
+URL from root shorthand to a parent-item ID did not resolve that error.
+Both Graph requests go through `Invoke-Graph`. The returned
 `uploadUrl` is a **pre-authenticated secret** and can point outside
 `graph.microsoft.com`. Do not print, log, or share it, and do not send an
 `Authorization` header to it. Chunk requests use HTTPS without redirects;
@@ -463,13 +471,15 @@ function Send-GraphLargeFile {
     try {
         $length = $stream.Length
         if ($length -eq 0) { throw 'Use the simple upload for an empty file.' }
+        $root = Invoke-Graph -Method GET -Token $Token -Uri "$GraphRoot/drives/$DriveId/root"
+        if (-not $root.id) { throw 'The drive root response did not contain a driveItem ID.' }
+        $rootId = [uri]::EscapeDataString($root.id)
         $fileName = [uri]::EscapeDataString($file.Name)
         $session = Invoke-Graph -Method POST -Token $Token -Body @{
             item = @{
                 '@microsoft.graph.conflictBehavior' = 'replace'
-                name = $file.Name
             }
-        } -Uri "$GraphRoot/drives/$DriveId/root:/${fileName}:/createUploadSession"
+        } -Uri "$GraphRoot/drives/$DriveId/items/${rootId}:/${fileName}:/createUploadSession"
         $uploadUri = [uri]$session.uploadUrl
         if (-not $uploadUri.IsAbsoluteUri -or $uploadUri.Scheme -ne 'https') {
             throw 'The upload session did not return an absolute HTTPS upload URL.'
@@ -939,6 +949,8 @@ Remove-Item $TestFile -ErrorAction SilentlyContinue
 | `403` on delegated file/container calls | User isn't a member of that container (step 8.4). |
 | `400` on container list | `$filter=containerTypeId eq ...` missing. |
 | Simple upload fails for a file larger than 250 MB | Use `Send-GraphLargeFile` in step 6.3 to upload through an upload session. |
+| `400 invalidRequest` when creating an upload session | Redefine `Send-GraphLargeFile` from step 6.3. It puts the filename in the URL and sends only `{"item":{"@microsoft.graph.conflictBehavior":"replace"}}`, omitting the redundant `item.name` field that failed in this walkthrough's tenant. Changing the URL alone did not fix that failure. If it persists, retain the Graph error body and request ID for diagnosis; no chunks have been sent yet. |
+| `409 nameAlreadyExists`: a file with the same name is currently being uploaded | An unfinished upload session can reserve the filename, even with `replace`. Cancel that session using `DELETE` to its original secret `uploadUrl` over HTTPS without Authorization or redirects, or wait for it to expire before retrying. Do not print or share the URL. |
 | Chunk upload fails with `401` or `416` | Do not send the Graph bearer token to `uploadUrl` (`401`). A range might already have been received (`416`); this helper stops rather than retrying blindly. Rerun to start a new session, or implement status-based resume as described in the upload-session API reference. |
 | Create fails on trial | Five-container limit reached (active + recycled); purge with step 9. |
 | Archive fails or Archived storage is missing in Azure costs | See step 8.5: archival is a beta/preview feature, requires container-type enablement (allow up to 24 hours), app write access, and an owner role for delegated callers. For cost visibility, also check paid billing, archived state, stored data, billing scope, and ingestion delay. |

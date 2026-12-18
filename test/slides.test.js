@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
 const html = readFileSync(new URL('../docs/sharepoint-embedded-slides.html', import.meta.url), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const script = html.match(/<script>([\s\S]*?)<\/script>/i)[1];
 new vm.Script(script);
 const dataSource = script.slice(0, script.indexOf('    const slides ='));
 const voiceSource = script.slice(script.indexOf('    const narrate ='), script.indexOf('    slides.forEach((slide, index) =>'));

@@ -14,10 +14,25 @@ guide](docs/sharepoint-embedded-customer-architecture.md).
 Open [the HTML slide deck](docs/sharepoint-embedded-slides.html) directly in a
 browser (download/open the file when viewing this README on GitHub). It is
 self-contained and works offline without a server, credentials, or dependencies.
-The 20 slides build from Entra app registrations, enterprise applications, and
+The 21 slides build from Entra app registrations, enterprise applications, and
 service principals through Microsoft Graph to SharePoint Embedded permissions,
-tenant onboarding, and standard/pass-through Azure billing. Each slide links to
-official Microsoft documentation; those links require internet access.
+tenant onboarding, and standard/pass-through Azure billing, then connect the
+architecture to the repository's local app and PowerShell REST walkthrough.
+Each slide has its own interactive 3D diagram: select an object or use **Next
+step** to follow the explanation. Animated connections show identity, permission,
+tenant, document, and billing relationships rather than just decorating the text.
+The original explanations and examples remain under **Detailed explanation**.
+
+Select **Play voiceover** for English narration synchronized with the diagram
+steps. Pause/resume, stop, voice selection, playback speed, and optional
+**Continue to next slide** are available. Playback never starts automatically,
+and navigating or manually selecting an object stops the current narration.
+Voiceover uses the browser's Web Speech API, not recorded audio; it requires a
+working speech engine and an available English voice. Local voices can work
+offline; voices marked **online** may use the browser/OS provider's network
+service. No API key, application credential, or external JavaScript library is
+needed. Each slide includes a **Voiceover transcript** if speech is unavailable.
+Official documentation links require internet access.
 
 Use the navigation buttons, slide selector, arrow/Page Up/Page Down keys, or
 Home/End. **Reading view** shows every slide; **Print / PDF** prints the whole deck.

@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="From Microsoft Entra enterprise applications and service principals to Microsoft Graph, SharePoint Embedded permissions, and Azure billing.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307111f'/%3E%3Cpath d='M18 18h28v28H18z' fill='none' stroke='%2367f0c2' stroke-width='4'/%3E%3Cpath d='M25 25h28v28H25z' fill='none' stroke='%2382c8ff' stroke-width='4'/%3E%3C/svg%3E">
   <title>Entra to SharePoint Embedded | An architecture primer</title>
   <style>
     :root {
@@ -103,16 +104,475 @@
       .flow { flex-direction: row; }
       .arrow { transform: none; }
     }
+    :root {
+      --bg: #07111f;
+      --panel: rgba(15, 31, 51, .84);
+      --line: rgba(151, 185, 218, .2);
+      --text: #f3f7ff;
+      --muted: #9eb4cc;
+      --blue: #82c8ff;
+      --green: #67f0c2;
+      --gold: #ffc978;
+      --violet: #a895ff;
+    }
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 16% 12%, rgba(23, 92, 123, .24), transparent 34rem),
+        radial-gradient(ellipse at 88% 82%, rgba(77, 58, 143, .2), transparent 38rem),
+        linear-gradient(145deg, #07111f 0%, #091527 52%, #0b1424 100%);
+      font-size: 1rem;
+    }
+    body::before {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      content: "";
+      pointer-events: none;
+      opacity: .24;
+      background-image: radial-gradient(rgba(183, 213, 244, .55) .7px, transparent .7px);
+      background-size: 34px 34px;
+      mask-image: linear-gradient(135deg, black, transparent 75%);
+    }
+    header {
+      position: relative;
+      max-width: 1440px;
+      padding: 1.3rem clamp(1rem, 4vw, 3rem) .8rem;
+      letter-spacing: .16em;
+      font-size: .68rem;
+    }
+    header span:first-child { color: #d3e2f4; }
+    header span:last-child { color: var(--green); }
+    .top-progress {
+      position: absolute;
+      right: clamp(1rem, 4vw, 3rem);
+      bottom: 0;
+      left: clamp(1rem, 4vw, 3rem);
+      height: 1px;
+      overflow: hidden;
+      background: rgba(171, 201, 230, .13);
+    }
+    .top-progress span {
+      display: block;
+      width: 0;
+      height: 100%;
+      background: linear-gradient(90deg, var(--green), var(--blue), var(--violet));
+      box-shadow: 0 0 14px rgba(103, 240, 194, .8);
+      transition: width 550ms cubic-bezier(.2, .8, .2, 1);
+    }
+    main { max-width: 1440px; perspective: 1800px; }
+    .presenting .slide {
+      position: relative;
+      isolation: isolate;
+      width: calc(100% - clamp(1rem, 4vw, 3.5rem));
+      height: min(890px, calc(100dvh - 190px));
+      min-height: 0;
+      max-height: none;
+      margin: .45rem auto 1rem;
+      padding: clamp(1.5rem, 4vw, 3.6rem) clamp(1.3rem, 5vw, 4.4rem);
+      gap: clamp(.7rem, 1.35vw, 1.1rem);
+      overflow-x: hidden;
+      overflow-y: auto;
+      border: 1px solid rgba(164, 196, 226, .2);
+      border-radius: 1.6rem;
+      background:
+        radial-gradient(ellipse at 88% 2%, rgba(51, 125, 163, .13), transparent 36%),
+        linear-gradient(135deg, rgba(17, 34, 55, .96), rgba(8, 20, 36, .96));
+      box-shadow:
+        0 32px 90px rgba(0, 0, 0, .38),
+        inset 0 1px rgba(255, 255, 255, .06);
+      transform-style: preserve-3d;
+      scrollbar-color: rgba(130, 200, 255, .3) transparent;
+    }
+    .presenting .slide::before {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: min(38vw, 440px);
+      height: 100%;
+      z-index: -1;
+      content: "";
+      pointer-events: none;
+      background: radial-gradient(ellipse at 85% 20%, rgba(79, 159, 200, .12), transparent 65%);
+    }
+    .presenting .slide.arrive-next { animation: arrive-next 650ms cubic-bezier(.2, .8, .2, 1) both; }
+    .presenting .slide.arrive-previous { animation: arrive-previous 650ms cubic-bezier(.2, .8, .2, 1) both; }
+    @keyframes arrive-next {
+      from { opacity: 0; transform: translate3d(50px, 0, -180px) rotateY(-7deg) rotateX(1.5deg); filter: blur(5px); }
+      to { opacity: 1; transform: translate3d(0, 0, 0) rotateY(0) rotateX(0); filter: blur(0); }
+    }
+    @keyframes arrive-previous {
+      from { opacity: 0; transform: translate3d(-50px, 0, -180px) rotateY(7deg) rotateX(-1.5deg); filter: blur(5px); }
+      to { opacity: 1; transform: translate3d(0, 0, 0) rotateY(0) rotateX(0); filter: blur(0); }
+    }
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: .7rem;
+      color: var(--green);
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: .2em;
+    }
+    .eyebrow::before {
+      width: 1.7rem;
+      height: 1px;
+      content: "";
+      background: currentColor;
+      box-shadow: 0 0 9px currentColor;
+    }
+    h1, h2 { text-wrap: balance; }
+    h1 { font-size: clamp(2.6rem, 6vw, 5.2rem); }
+    h2 { font-size: clamp(1.8rem, 4vw, 3.25rem); }
+    h3 { font-size: 1rem; }
+    .lead { max-width: 740px; font-size: clamp(1.05rem, 1.7vw, 1.3rem); }
+    .card {
+      background: linear-gradient(145deg, rgba(23, 43, 66, .9), rgba(13, 28, 47, .83));
+      border-color: rgba(157, 190, 220, .16);
+      border-radius: 1rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .13), inset 0 1px rgba(255, 255, 255, .045);
+      transform: perspective(900px) translateZ(0);
+      transition: border-color 220ms ease, box-shadow 220ms ease, transform 220ms ease;
+    }
+    .card:hover {
+      border-color: rgba(103, 240, 194, .45);
+      box-shadow: 0 18px 34px rgba(0, 0, 0, .22), 0 0 26px rgba(103, 240, 194, .07);
+      transform: perspective(900px) translateY(-4px) translateZ(12px) rotateX(1deg);
+    }
+    .callout {
+      border-left-color: var(--green);
+      background: linear-gradient(90deg, rgba(24, 91, 82, .25), rgba(24, 91, 82, .08));
+    }
+    .warning {
+      border-left-color: var(--gold);
+      background: linear-gradient(90deg, rgba(112, 78, 29, .25), rgba(112, 78, 29, .08));
+    }
+    .big-number { text-shadow: 0 0 26px rgba(103, 240, 194, .24); }
+    pre {
+      background: rgba(4, 12, 23, .8);
+      border-color: rgba(151, 185, 218, .18);
+      box-shadow: inset 0 1px rgba(255, 255, 255, .035);
+    }
+    th { color: var(--green); }
+    td, th { border-color: rgba(151, 185, 218, .16); }
+    .sources { font-size: .72rem; }
+    .sources a { color: #8bc6f4; }
+    .presenting nav {
+      position: fixed;
+      z-index: 5;
+      bottom: .8rem;
+      left: 50%;
+      width: max-content;
+      max-width: calc(100% - 1.5rem);
+      padding: .55rem;
+      gap: .45rem;
+      border: 1px solid rgba(164, 196, 226, .2);
+      border-radius: 1rem;
+      background: rgba(8, 19, 34, .86);
+      box-shadow: 0 16px 42px rgba(0, 0, 0, .36);
+      backdrop-filter: blur(18px);
+      transform: translateX(-50%);
+    }
+    nav button, nav select {
+      min-height: 2.65rem;
+      border-color: rgba(151, 185, 218, .2);
+      border-radius: .7rem;
+      background: rgba(23, 43, 66, .76);
+      font-size: .8rem;
+      transition: background 180ms ease, border-color 180ms ease, transform 180ms ease;
+    }
+    nav button:hover:not(:disabled) {
+      border-color: rgba(103, 240, 194, .55);
+      background: rgba(31, 65, 77, .92);
+      transform: translateY(-1px);
+    }
+    #counter { min-width: 3.8rem; color: #c5d6e8; font-size: .78rem; }
+    nav select { max-width: min(330px, 38vw); }
+    .presenting .help { display: none; }
+    .hero-visual {
+      position: absolute;
+      top: 8%;
+      right: 3%;
+      z-index: 0;
+      width: min(34vw, 390px);
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      transform-style: preserve-3d;
+      animation: hero-hover 7s ease-in-out infinite;
+    }
+    .hero-visual::before {
+      position: absolute;
+      inset: 18%;
+      content: "";
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(65, 167, 193, .22), rgba(64, 107, 174, .08) 42%, transparent 70%);
+      filter: blur(8px);
+    }
+    .hero-orbit {
+      position: absolute;
+      border: 1px solid rgba(119, 207, 240, .27);
+      border-radius: 50%;
+      transform-style: preserve-3d;
+    }
+    .hero-orbit.one { inset: 16%; transform: rotateX(68deg) rotateZ(-24deg); }
+    .hero-orbit.two { inset: 8%; transform: rotateY(66deg) rotateZ(25deg); border-color: rgba(168, 149, 255, .32); }
+    .hero-orbit.three { inset: 1%; transform: rotateX(72deg) rotateZ(50deg); border-style: dashed; opacity: .65; }
+    .hero-core {
+      position: relative;
+      z-index: 2;
+      width: 37%;
+      aspect-ratio: 1;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: .3rem;
+      border: 1px solid rgba(153, 222, 245, .65);
+      border-radius: 1.2rem;
+      background: linear-gradient(145deg, rgba(29, 86, 117, .9), rgba(23, 37, 83, .92));
+      box-shadow: 0 0 46px rgba(68, 190, 219, .28), inset 0 1px rgba(255, 255, 255, .2);
+      transform: translateZ(36px) rotateX(8deg) rotateY(-12deg);
+    }
+    .hero-core strong { color: #c9f8ff; font-size: clamp(1.1rem, 2.2vw, 1.8rem); letter-spacing: -.05em; }
+    .hero-core span { color: #b7cde0; font-size: .58rem; letter-spacing: .15em; text-transform: uppercase; }
+    .hero-node {
+      position: absolute;
+      z-index: 3;
+      display: grid;
+      place-items: center;
+      width: 4rem;
+      height: 4rem;
+      border: 1px solid rgba(140, 212, 236, .47);
+      border-radius: 1rem;
+      background: rgba(15, 34, 55, .92);
+      color: var(--green);
+      font-size: .55rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, .32), 0 0 25px rgba(84, 187, 204, .12);
+      transform: translateZ(55px) rotateY(-8deg);
+    }
+    .hero-node.entra { top: 13%; left: 22%; }
+    .hero-node.graph { top: 25%; right: 8%; color: var(--blue); }
+    .hero-node.files { right: 16%; bottom: 12%; color: var(--violet); }
+    .hero-node.billing { bottom: 18%; left: 8%; color: var(--gold); }
+    .hero-caption {
+      position: absolute;
+      bottom: 5%;
+      color: #9bb4cc;
+      font-size: .55rem;
+      letter-spacing: .19em;
+      text-align: center;
+    }
+    @keyframes hero-hover {
+      0%, 100% { transform: translateY(0) rotateX(0deg) rotateY(0deg); }
+      50% { transform: translateY(-9px) rotateX(2deg) rotateY(-2deg); }
+    }
+    @media (max-width: 800px) {
+      .hero-visual { top: 18%; right: -3%; width: 38vw; opacity: .72; }
+      .presenting .slide { padding-top: 2rem; }
+      .slide:first-child h1, .slide:first-child .lead { max-width: 70%; }
+      .presenting nav { flex-wrap: wrap; }
+      nav select { max-width: 42vw; }
+    }
+    @media (max-width: 600px) {
+      header { padding-bottom: .7rem; }
+      header span:first-child { letter-spacing: .08em; }
+      .presenting .slide {
+        height: calc(100dvh - 145px);
+        width: calc(100% - 1rem);
+        min-height: calc(100dvh - 145px);
+        max-height: none;
+        margin-top: .25rem;
+        margin-bottom: .5rem;
+        padding: 1.4rem 1.1rem 7rem;
+        border-radius: 1rem;
+      }
+      .hero-visual { top: 18%; right: -14%; width: 52vw; opacity: .42; }
+      .slide:first-child h1, .slide:first-child .lead { max-width: 100%; }
+      .slide:first-child .flow { position: relative; z-index: 1; }
+      .presenting nav {
+        display: grid;
+        grid-template-columns: 1fr .7fr .8fr 1.2fr 1.1fr 1.1fr;
+        bottom: .45rem;
+        width: calc(100% - .8rem);
+        gap: .3rem;
+        padding: .4rem;
+        border-radius: .8rem;
+      }
+      nav button, nav select { min-height: 2.35rem; padding: .3rem .25rem; font-size: .65rem; }
+      nav select { grid-column: 1 / -1; grid-row: 1; width: 100%; max-width: none; }
+      #previous { grid-column: 1; grid-row: 2; }
+      #counter { grid-column: 2; grid-row: 2; min-width: 0; }
+      #next { grid-column: 3; grid-row: 2; }
+      #reading { grid-column: 4; grid-row: 2; }
+      #fullscreen { grid-column: 5; grid-row: 2; }
+      #print { grid-column: 6; grid-row: 2; }
+      .presenting .slide { scroll-padding-bottom: 4rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+    }
+    @media print {
+      body { background: white; }
+      body::before, .top-progress, .hero-visual { display: none !important; }
+      .presenting .slide { height: auto !important; max-height: none; overflow: visible; border-radius: 0; box-shadow: none; background: var(--bg); }
+      .card { transform: none; box-shadow: none; }
+      .card:hover { transform: none; }
+    }
+    .slide > .hero-visual { display: none; }
+    .visual-deck.presenting .slide { height: calc(100dvh - 245px); padding: 1.5rem 2.5rem; gap: .65rem; }
+    .visual-deck .slide h1, .visual-deck .slide h2 { max-width: 100%; font-size: clamp(1.6rem, 3vw, 2.6rem); }
+    .visual-deck .slide h1 br { display: none; }
+    .voice-controls {
+      display: flex; align-items: center; flex-wrap: wrap; gap: .5rem;
+      max-width: 1384px; margin: .7rem auto; padding: 0 1.5rem;
+      font-size: .75rem; color: var(--muted);
+    }
+    .voice-controls[hidden] { display: none; }
+    .voice-controls button, .voice-controls select { padding: .4rem .65rem; font-size: .75rem; min-height: 36px; }
+    #narrate { border-color: var(--green); color: var(--green); }
+    #voice { max-width: 180px; }
+    #voice-status { flex: 1; min-width: 170px; }
+    .scene { margin: 0; }
+    .scene-viewport {
+      position: relative; height: clamp(290px, 36vh, 430px); overflow: hidden;
+      border: 1px solid var(--line); border-radius: 1rem;
+      background: radial-gradient(ellipse at 50% 70%, #193553 0%, #0a182a 65%);
+      perspective: 1000px;
+    }
+    .scene-floor {
+      position: absolute; inset: -15% -10%; pointer-events: none;
+      background-image: linear-gradient(rgba(130, 200, 255, .09) 1px, transparent 1px), linear-gradient(90deg, rgba(130, 200, 255, .09) 1px, transparent 1px);
+      background-size: 45px 45px; transform: rotateX(58deg) translateZ(-40px);
+      mask-image: radial-gradient(ellipse, black, transparent 72%);
+    }
+    .scene-links { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+    .scene-links path { fill: none; stroke: #538da5; stroke-width: 2; stroke-dasharray: 6 6; animation: flow-pulse 4s linear infinite; }
+    .scene-links path.active-link { stroke: var(--green); stroke-width: 3; }
+    .scene-links path.blocked-link { stroke: #ff8e97; }
+    .scene-edge-label {
+      position: absolute; transform: translate(-50%, -50%); pointer-events: none;
+      color: #b6d2e8; font-size: .65rem; line-height: 1.15; text-align: center;
+      max-width: 130px; text-shadow: 0 1px 5px #07111f, 0 -1px 5px #07111f;
+    }
+    .scene-node {
+      --accent: var(--blue);
+      position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%);
+      width: 170px; padding: 0; background: none; border: 0; border-radius: .7rem;
+      display: flex; flex-direction: column; align-items: center; gap: .25rem;
+      color: #e6f3ff; font-size: .85rem;
+    }
+    .scene-node:nth-of-type(3n + 1) { --accent: var(--green); }
+    .scene-node:nth-of-type(3n + 2) { --accent: var(--violet); }
+    .scene-node:nth-of-type(3n) { --accent: var(--gold); }
+    .node-solid {
+      position: relative; display: grid; place-items: center; width: 70px; height: 62px; margin: 12px 0 6px;
+      border: 1px solid var(--accent); border-radius: 9px;
+      background: linear-gradient(135deg, #24496b, #132943);
+      box-shadow: 12px 14px 0 #071321, 13px 15px 0 var(--accent), 0 20px 25px #0006;
+      transform: rotateX(18deg) rotateY(-24deg) rotateZ(-8deg);
+      transform-style: preserve-3d; transition: transform 350ms ease, box-shadow 350ms ease;
+    }
+    .node-solid::before, .node-solid::after {
+      content: ""; position: absolute; border: 1px solid var(--accent);
+      background: linear-gradient(135deg, #24496b, #0b1c32); border-radius: 3px;
+    }
+    .node-solid::before { left: -1px; bottom: 100%; width: 100%; height: 16px; transform-origin: bottom; transform: rotateX(90deg); }
+    .node-solid::after { left: 100%; top: -1px; width: 16px; height: 100%; transform-origin: left; transform: rotateY(90deg); }
+    .scene-node[data-kind="storage"] .node-solid { border-radius: 40% / 15%; }
+    .scene-node[data-kind="person"] .node-solid { border-radius: 50%; }
+    .scene-node[data-kind="file"] .node-solid, .scene-node[data-kind="blueprint"] .node-solid { width: 51px; height: 68px; }
+    .node-solid svg { width: 35px; height: 35px; color: var(--accent); transform: translateZ(18px); }
+    .scene-node strong { text-wrap: balance; line-height: 1.25; max-width: 165px; overflow-wrap: anywhere; }
+    .scene-node small { color: #9eb4cc; font-size: .68rem; overflow-wrap: anywhere; }
+    .scene-node:hover .node-solid, .scene-node[aria-pressed="true"] .node-solid {
+      transform: translateY(-9px) rotateX(10deg) rotateY(-12deg) rotateZ(0);
+      box-shadow: 10px 12px 0 #071321, 11px 13px 0 var(--accent), 0 0 40px color-mix(in srgb, var(--accent) 30%, transparent);
+    }
+    .scene-node[aria-pressed="true"] strong { color: var(--accent); }
+    @keyframes flow-pulse { to { stroke-dashoffset: -48; } }
+    .scene-caption {
+      display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: .8rem;
+      min-height: 92px; padding: 1rem .25rem .25rem;
+    }
+    .step-number { color: var(--green); font: .75rem ui-monospace, monospace; padding-top: .2rem; white-space: nowrap; }
+    .step-copy { color: #c6d9eb; font-size: .92rem; max-width: 940px; }
+    .step-controls { display: flex; gap: .3rem; }
+    .step-controls button { font-size: .75rem; padding: .25rem .6rem; }
+    .slide-details { border-top: 1px solid var(--line); padding-top: .6rem; }
+    .slide-details summary { color: var(--blue); cursor: pointer; font-size: .8rem; }
+    .slide-details[open] > :not(summary) { margin-top: 1rem; }
+    .transcript { font-size: .9rem; color: var(--muted); }
+    .visual-deck .sources { margin-top: .25rem; padding-top: .25rem; }
+    .scene-hint { position: absolute; top: .7rem; left: 1rem; color: #99afc5; font-size: .6rem; letter-spacing: .14em; text-transform: uppercase; }
+    .visual-deck:not(.presenting) .scene { max-width: 1200px; }
+    .visual-deck:not(.presenting) .hero-visual { display: none; }
+    @media (max-width: 700px) {
+      .voice-controls { margin: .5rem 0; padding: 0 .75rem; gap: .35rem; }
+      .voice-controls button, .voice-controls select { font-size: .68rem; padding: .3rem .4rem; }
+      #voice { max-width: 140px; }
+      #voice-status { flex-basis: 100%; font-size: .68rem; }
+      .visual-deck.presenting .slide { height: calc(100dvh - 300px); min-height: 300px; padding: 1rem 1rem 2rem; }
+      .scene-viewport { height: 360px; }
+      .scene-node { width: 98px; font-size: .66rem; }
+      .scene-node strong { max-width: 94px; }
+      .scene-node small { font-size: .53rem; max-width: 94px; }
+      .node-solid { width: 44px; height: 41px; margin: 8px 0; box-shadow: 7px 8px 0 #071321, 8px 9px 0 var(--accent), 0 12px 18px #0006; }
+      .node-solid svg { width: 25px; height: 25px; }
+      .scene-node[data-kind="file"] .node-solid, .scene-node[data-kind="blueprint"] .node-solid { width: 35px; height: 48px; }
+      .scene-edge-label { max-width: 74px; font-size: .5rem; }
+      .scene-caption { grid-template-columns: auto 1fr; gap: .5rem; }
+      .step-controls { grid-column: 2; }
+      .step-copy { font-size: .8rem; }
+    }
+    @media (max-width: 360px) {
+      .scene-viewport { height: 380px; }
+      .scene-node { width: 74px; font-size: .59rem; }
+      .scene-node strong, .scene-node small { max-width: 74px; }
+      .scene-node small { font-size: .5rem; }
+      .scene-edge-label { max-width: 60px; font-size: .46rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .node-solid, .scene-node:hover .node-solid, .scene-node[aria-pressed="true"] .node-solid { transform: none; }
+    }
+    @media print {
+      :root { --bg: white; --panel: #f2f5f8; --line: #c4cdd6; --text: #101a27; --muted: #344761; --blue: #174d86; --green: #11624c; }
+      .voice-controls, .scene, .slide-details summary, .transcript { display: none !important; }
+      .slide-details, .slide-details::details-content { display: contents !important; content-visibility: visible !important; }
+      .slide-details > :not(summary) { display: block !important; }
+      .slide-details > .grid { display: grid !important; }
+      .slide-details > .flow { display: flex !important; }
+      .card, pre, .callout, .warning { background: #f2f5f8; }
+      .visual-deck.presenting .slide { height: auto; min-height: 0; padding: 0; }
+    }
   </style>
 </head>
 <body>
   <a class="skip" href="#deck">Skip to slides</a>
   <header><span>Architecture primer / Microsoft cloud</span><span>Identity + access + storage + billing</span></header>
+  <div class="voice-controls" aria-label="Voiceover controls" role="region" hidden>
+    <button id="narrate" type="button">Play voiceover</button>
+    <button id="pause-voice" type="button" disabled>Pause</button>
+    <button id="stop-voice" type="button" disabled>Stop</button>
+    <label>Voice <select id="voice"><option value="">Browser default (English)</option></select></label>
+    <label>Speed <select id="rate"><option value="0.85">0.85x</option><option value="1" selected>1x</option><option value="1.2">1.2x</option></select></label>
+    <label><input id="auto-next" type="checkbox"> Continue to next slide</label>
+    <span id="voice-status" role="status" aria-live="polite">Click a 3D object to explore. Voiceover starts only when you press Play.</span>
+  </div>
   <main id="deck">
     <section class="slide" id="slide-1" aria-labelledby="title-1">
       <p class="eyebrow">01 / The big picture</p>
-      <h1 id="title-1" tabindex="-1">From Entra to<br>SharePoint Embedded</h1>
+      <h1 id="title-1" tabindex="-1">From Entra to<br> SharePoint Embedded</h1>
       <p class="lead">How an application's identity becomes permission to work with documents in a customer's tenant.</p>
+      <div class="hero-visual" aria-hidden="true">
+        <div class="hero-orbit one"></div><div class="hero-orbit two"></div><div class="hero-orbit three"></div>
+        <div class="hero-core"><strong>SPE</strong><span>document layer</span></div>
+        <div class="hero-node entra">ENTRA</div><div class="hero-node graph">GRAPH</div>
+        <div class="hero-node files">FILES</div><div class="hero-node billing">BILLING</div>
+        <div class="hero-caption">IDENTITY &nbsp;·&nbsp; ACCESS &nbsp;·&nbsp; CONTENT</div>
+      </div>
       <div class="flow" aria-label="Learning path: Entra identity, Graph API, Embedded storage, Azure billing">
         <div class="card"><h3>Entra</h3><p>Who is calling?</p></div><span class="arrow" aria-hidden="true">&rarr;</span>
         <div class="card"><h3>Microsoft Graph</h3><p>Which API operations?</p></div><span class="arrow" aria-hidden="true">&rarr;</span>
@@ -469,8 +929,39 @@ Add-SPOContainerTypeBilling -ContainerTypeId &lt;type-id&gt; `
     </section>
 
     <section class="slide" id="slide-20" aria-labelledby="title-20">
-      <p class="eyebrow">20 / The implementation map</p>
-      <h2 id="title-20" tabindex="-1">Four questions to carry into the build</h2>
+      <p class="eyebrow">20 / Repository lab</p>
+      <h2 id="title-20" tabindex="-1">Two ways to exercise the same Graph model</h2>
+      <p class="lead">The repository pairs a private local web app with a raw REST walkthrough for testing both token types.</p>
+      <div class="grid">
+        <div class="card">
+          <h3>Local web app · app-only</h3>
+          <ol>
+            <li>Configure the four local values in <code>.env</code>.</li>
+            <li>Run <code>npm start</code> and open <code>localhost:3000</code>.</li>
+            <li>Create a container, then upload and list a small file.</li>
+          </ol>
+          <p class="small">A confidential backend keeps credentials and tokens server-side. Every UI action uses the same owning app identity.</p>
+        </div>
+        <div class="card">
+          <h3>PowerShell REST guide · app-only + delegated</h3>
+          <ol>
+            <li>Use Windows PowerShell 5.1 and a test tenant/type.</li>
+            <li>Acquire either a client-credentials or confidential auth-code token.</li>
+            <li>Call Graph to create, list, upload, and clean up test content.</li>
+          </ol>
+          <p class="small">The delegated route exercises user roles; the app-only route acts as the application. Neither route turns the sample into a production user-facing design.</p>
+        </div>
+      </div>
+      <p class="callout warning">Keep the web app private, use test data, and never put credentials or bearer tokens in browser code, screenshots, recordings, or source control.</p>
+      <p class="sources">Repository guides:
+        <a href="../README.md">README: configure and run the local app</a>
+        <a href="sharepoint-embedded-powershell-rest-guide.md">PowerShell REST walkthrough</a>
+      </p>
+    </section>
+
+    <section class="slide" id="slide-21" aria-labelledby="title-21">
+      <p class="eyebrow">21 / The implementation map</p>
+      <h2 id="title-21" tabindex="-1">Four questions to carry into the build</h2>
       <div class="grid">
         <div class="card"><h3>Who is calling?</h3><p>Register the app; distinguish its blueprint from the service principal in each tenant. Choose delegated or app-only authentication deliberately.</p></div>
         <div class="card"><h3>What may it do?</h3><p>Request and consent the right Graph permissions. Register type grants; for delegated operations, assign the user's container role.</p></div>
@@ -488,6 +979,7 @@ Add-SPOContainerTypeBilling -ContainerTypeId &lt;type-id&gt; `
       </p>
     </section>
   </main>
+  <div class="top-progress" aria-hidden="true"><span id="progress-fill"></span></div>
   <nav aria-label="Slide controls" hidden>
     <button id="previous" type="button" aria-label="Previous slide">Previous</button>
     <span id="counter" role="status" aria-live="polite" aria-atomic="true"></span>
@@ -500,6 +992,231 @@ Add-SPOContainerTypeBilling -ContainerTypeId &lt;type-id&gt; `
   <p class="help">Arrow keys / Page Up / Page Down: navigate. Home / End: first / last slide. Reading view shows all slides. Print includes the whole deck.</p>
   <noscript><p class="help">JavaScript is off: all slides are available below one another, and printing still works.</p></noscript>
   <script>
+    const sceneDefinitions = [
+      {
+        message: 'Identity, API access, document boundaries, and billing are four separate layers.',
+        nodes: [
+          ['Entra identity', 'Who is calling?', 'identity', 14, 48, 'Start with Microsoft Entra ID. It authenticates the application and, in delegated scenarios, the person. A valid identity is the starting point, not permission to read documents.'],
+          ['Microsoft Graph', 'Which operations?', 'api', 38, 48, 'The application calls Microsoft Graph with an access token. Graph is the API bridge to SharePoint Embedded, not the identity provider.'],
+          ['Embedded containers', 'Which documents?', 'storage', 62, 48, 'Containers hold documents inside the consuming customer tenant. Container type grants, and user roles for delegated calls, determine the permitted access.'],
+          ['Azure billing', 'Who pays?', 'billing', 86, 48, 'Production usage has a separate billing responsibility. Choose developer-paid or customer-paid billing when creating the container type.']
+        ],
+        edges: [[0, 1, 'access token'], [1, 2, 'authorized calls'], [2, 3, 'metered usage']]
+      },
+      {
+        message: 'Authentication establishes identity. Authorization opens only the permitted door.',
+        nodes: [
+          ['User principal', 'A person', 'person', 18, 28, 'A user principal represents a person in an Entra tenant. The tenant is the directory that holds identities and access configuration.'],
+          ['Service principal', 'An application', 'identity', 18, 74, 'A service principal represents an application or workload in a particular tenant. It is an identity, not a permission grant.'],
+          ['Authenticate', 'Prove who', 'key', 51, 49, 'Authentication proves who the caller is. Entra can issue a token after the appropriate authentication flow succeeds.'],
+          ['Authorize', 'Check what is allowed', 'shield', 83, 49, 'Authorization is the resource checking what that caller may do. Signing in successfully does not open every document.']
+        ],
+        edges: [[0, 2, 'sign-in'], [1, 2, 'credential'], [2, 3, 'token is not access']]
+      },
+      {
+        message: 'The registration is the blueprint. The enterprise application is the tenant-local instance.',
+        nodes: [
+          ['App registration', 'Home-tenant blueprint', 'blueprint', 20, 49, 'The app registration manages the application object in its home tenant. It defines the client ID, account types, redirect URIs, credentials, and requested API permissions.'],
+          ['Service principal', 'Tenant-local identity', 'identity', 55, 49, 'The enterprise applications view manages the local service principal. It holds tenant-specific consent, assignments, and sign-in activity.'],
+          ['Your running code', 'Hosted separately', 'app', 84, 49, 'Neither directory object hosts or uploads your code. Your application runs separately and uses this identity configuration. The blueprint analogy describes application-type service principals, not managed identities.']
+        ],
+        edges: [[0, 1, 'represented locally'], [1, 2, 'identity used by']]
+      },
+      {
+        message: 'One client ID can have different service-principal object IDs and consent in each tenant.',
+        nodes: [
+          ['Developer tenant', 'Client A / object H', 'blueprint', 20, 49, 'The developer tenant holds the application object and its home service principal. The application client ID identifies the app across tenants.'],
+          ['Customer tenant B', 'Client A / object B', 'tenant', 72, 27, 'With deliberate multitenant support and customer consent, tenant B gets its own service principal. Its object ID and grants belong to tenant B.'],
+          ['Customer tenant C', 'Client A / object C', 'tenant', 72, 74, 'Tenant C has a separate local identity and separate consent. Access granted in tenant B does not grant access in tenant C. A single-tenant app does not automatically support either customer tenant.']
+        ],
+        edges: [[0, 1, 'tenant B consent'], [0, 2, 'tenant C consent']]
+      },
+      {
+        message: 'A requested permission is not a grant. A grant still needs resource enforcement.',
+        nodes: [
+          ['Request', 'Developer configuration', 'blueprint', 18, 48, 'First, the developer requests the API permissions the app needs. Configuring a permission in a registration does not grant it.'],
+          ['Consent', 'Tenant approval', 'person', 50, 48, 'Next, a user or authorized administrator approves access under the permission requirements and tenant policy. App assignment is a separate sign-in control.'],
+          ['Enforce', 'Every resource call', 'shield', 82, 48, 'Finally, the resource validates tokens and authorization on each call. Review grants, rotate credentials, monitor sign-ins, and remove obsolete access throughout the app lifecycle.']
+        ],
+        edges: [[0, 1, 'approval required'], [1, 2, 'resource rules still apply']]
+      },
+      {
+        message: 'Entra issues the token; Graph receives it and routes the resource request.',
+        nodes: [
+          ['Your application', 'Requests and calls', 'app', 18, 49, 'Your application first requests a token from the Microsoft identity platform. It then places the Graph access token in the request Authorization header.'],
+          ['Entra ID', 'Token issuer', 'key', 50, 24, 'Entra is the identity provider that issues the access token. The token must target Microsoft Graph, not some other resource.'],
+          ['Microsoft Graph', 'REST API endpoint', 'api', 50, 74, 'Graph receives the token at graph dot microsoft dot com and authorizes the operation. The slash me endpoint requires delegated access because it refers to a signed-in user.'],
+          ['Cloud resource', 'Documents and more', 'storage', 83, 49, 'The API accesses resources such as Embedded containers and files. Using one API endpoint does not remove resource-specific authorization rules.']
+        ],
+        edges: [[0, 1, 'request token'], [0, 2, 'bearer token'], [2, 3, 'resource operation']]
+      },
+      {
+        message: 'Delegated access includes a person. App-only access is a separate workload identity.',
+        nodes: [
+          ['Signed-in person', 'Delegated path', 'person', 17, 26, 'In delegated access, the application acts on behalf of a signed-in person. Both the app and that user must be allowed to perform the operation.'],
+          ['App + user', 'Scopes / scp claim', 'shield', 52, 26, 'Delegated Graph permissions are scopes. For Embedded content, effective access is constrained by type grants and the user container role.'],
+          ['Background app', 'App-only path', 'app', 17, 74, 'App-only access has no signed-in user. It suits appropriate background workloads, not a pretend user identity.'],
+          ['App permission', 'App roles / roles claim', 'key', 52, 74, 'Graph application permissions require administrator consent. They are enforced with resource grants and are not limited by a user container membership.'],
+          ['Document operation', 'Different access boundaries', 'file', 85, 49, 'Both routes can reach content when authorized, but their security boundaries differ. Choose the route deliberately rather than treating app-only as a user with a secret.']
+        ],
+        edges: [[0, 1, 'user sign-in'], [2, 3, 'client credentials'], [1, 4, 'user-scoped'], [3, 4, 'app-scoped']]
+      },
+      {
+        message: 'Keep credentials in a confidential backend. Send only the Graph access token to Graph.',
+        nodes: [
+          ['Confidential backend', 'Protected credential', 'app', 18, 49, 'A confidential backend proves its identity using its client ID and a protected credential. Do not put that credential in HTML or browser JavaScript.'],
+          ['Consuming-tenant Entra', 'Client credentials', 'key', 51, 49, 'The backend requests a token from the consuming tenant using the client credentials grant. Dot default requests configured and consented Graph permissions, not every permission.'],
+          ['Microsoft Graph', 'Access token audience', 'api', 83, 49, 'The returned access token is used to call Graph. An ID token is for sign-in, not Graph authorization. Certificates or federated credentials can avoid a shared secret.']
+        ],
+        edges: [[0, 1, 'protected token request'], [1, 2, 'Graph access token']]
+      },
+      {
+        message: 'Your app owns the experience. Customer documents stay in the consuming Microsoft 365 tenant.',
+        nodes: [
+          ['Business application', 'Your UI and workflow', 'app', 18, 49, 'Your application supplies the user experience, business workflow, sign-in integration, and Graph calls. SharePoint Embedded is API-based, not a ready-made application interface.'],
+          ['Microsoft Graph', 'Document API', 'api', 50, 49, 'Graph exposes the platform operations for containers and document content, including familiar file and folder capabilities.'],
+          ['Customer tenant', 'Content stays here', 'tenant', 82, 49, 'Containers and documents remain within the consuming customer tenant boundary. Application ownership does not transfer content residency to the developer. Check licensing and configuration for advanced capabilities.']
+        ],
+        edges: [[0, 1, 'your experience'], [1, 2, 'customer content']]
+      },
+      {
+        message: 'One owning app has one type. That storage family can have many container instances.',
+        nodes: [
+          ['Owning app', 'App client ID', 'identity', 16, 49, 'The owning Entra application creates and manages its storage family. One owning application is associated with one container type.'],
+          ['Container type', 'Container type ID', 'blueprint', 48, 49, 'The type is created in the developer tenant and defines app access, behavior, and billing accountability. It must be registered in each consuming tenant.'],
+          ['Project Alpha', 'Container / drive ID', 'storage', 82, 26, 'A container is a storage and security boundary in a consuming tenant. For example, Project Alpha has its own files and members. Its container ID is also its Graph drive ID.'],
+          ['Project Beta', 'Separate boundary', 'storage', 82, 74, 'Project Beta can have a separate container and member list under the same type. Do not confuse an app client ID, a container type ID, and a container ID.']
+        ],
+        edges: [[0, 1, 'owns one'], [1, 2, 'many instances'], [1, 3, 'many instances']]
+      },
+      {
+        message: 'Delegated access passes three checks. App-only omits the user-role boundary, not the grants.',
+        nodes: [
+          ['Graph permission', 'FileStorageContainer.Selected', 'key', 14, 49, 'First, Graph authorization must allow the Embedded operation in the selected delegated or application permission mode. Consent alone is not access to content.'],
+          ['Type grant', 'Allowed application actions', 'shield', 38, 49, 'Second, the consuming tenant registration must grant the app the needed actions, such as read content and write content. Delegated and application grants are separate.'],
+          ['User role', 'Delegated access only', 'person', 62, 49, 'For delegated access, the user must also have a suitable container role. Effective access is the intersection of the app type grant and the user role. App-only calls do not use this membership boundary.'],
+          ['Document access', 'Only if checks allow', 'file', 86, 49, 'Only operations that satisfy the applicable checks can proceed. A Reader cannot edit merely because the application has a content-write grant.']
+        ],
+        edges: [[0, 1, 'AND'], [1, 2, 'AND if delegated'], [2, 3, 'effective access']]
+      },
+      {
+        message: 'Type creation, type registration, and content access are different stages with different permissions.',
+        nodes: [
+          ['Create type', 'Owning tenant / delegated', 'blueprint', 18, 49, 'Creating a container type uses delegated File Storage Container Type dot Manage dot All in the owning tenant. Type creation does not support app-only access.'],
+          ['Register type', 'Consuming tenant / owner app', 'shield', 50, 49, 'Registration uses File Storage Container Type Reg dot Selected as the owning app, with administrator consent. Delegated registration also requires an authorized administrator user.'],
+          ['Use content', 'Selected + resource grants', 'storage', 82, 49, 'Runtime container and file calls use File Storage Container dot Selected plus the matching grants. Container creation, unlike type creation, requires a confidential client even for delegated access.']
+        ],
+        edges: [[0, 1, 'setup'], [1, 2, 'runtime']]
+      },
+      {
+        message: 'Onboard the local identity, register the type, verify grants, and allow for propagation.',
+        nodes: [
+          ['Customer consent', 'Local service principal', 'identity', 14, 49, 'Establish the owning application service principal in the customer tenant and obtain the required consent. Customer onboarding is tenant-specific.'],
+          ['Owning-app token', 'Registration permission', 'key', 38, 49, 'As the owning app, obtain a Graph token in the consuming tenant with registration permission. This is separate from ordinary content calls.'],
+          ['Register grants', 'Least required actions', 'shield', 62, 49, 'Register the type with only the required delegated and application grants. A PUT replaces the complete registration, so preserve existing apps and grants intentionally.'],
+          ['Validate and wait', 'Up to one hour', 'clock', 86, 49, 'Inspect the returned grants and allow up to one hour for permission propagation. Complete billing where applicable before initial use rather than repeatedly creating containers.']
+        ],
+        edges: [[0, 1, 'tenant trust'], [1, 2, 'register type'], [2, 3, 'propagation']]
+      },
+      {
+        message: 'Create a container through a confidential client, then address its files as Graph DriveItems.',
+        nodes: [
+          ['Protected backend', 'Confidential creation', 'app', 14, 49, 'Create a container from a confidential backend, passing the display name and container type ID. A public browser client cannot create it directly.'],
+          ['Project container', 'Its ID is the drive ID', 'storage', 38, 49, 'The returned container ID is also the Graph drive ID. This is the boundary for the project content and its membership.'],
+          ['DriveItems', 'Files and folders', 'file', 62, 49, 'Use the drive root children endpoint to list files and folders. Upload file bytes using the drive path content endpoint, which replaces content at an existing file path.'],
+          ['Choose access mode', 'User app vs trial backend', 'shield', 86, 49, 'Use delegated access for user-driven production actions. The repository trial is deliberately app-only with no user sign-in, so every UI caller acts as the application.']
+        ],
+        edges: [[0, 1, 'POST container'], [1, 2, 'GET / PUT content'], [2, 3, 'enforce correct identity']]
+      },
+      {
+        message: 'Billing is a creation-time choice, not a switch. A trial cannot convert to production.',
+        nodes: [
+          ['Create container type', 'Choose billing once', 'blueprint', 20, 49, 'Choose the billing model before creating the type. The model cannot change in place, and the trial cannot be converted to production.'],
+          ['Trial', 'Same tenant / limited', 'clock', 74, 20, 'The trial needs no Azure billing profile and uses the same developer and consuming tenant. It lasts thirty days, supports five containers including recycled ones, and one gigabyte per container.'],
+          ['Standard', 'Developer pays', 'billing', 74, 50, 'With standard billing, the owning developer tenant configures billing and pays, including usage in customer tenants. A multitenant app can still use this model.'],
+          ['Pass-through', 'Each customer pays', 'tenant', 74, 80, 'With direct-to-customer billing, each consuming customer configures its own Azure billing and pays its usage. Multitenant support and billing are separate design decisions.']
+        ],
+        edges: [[0, 1, 'trial'], [0, 2, 'standard'], [0, 3, 'directToCustomer']]
+      },
+      {
+        message: 'Developer-paid billing needs both tenant authority and access to the Azure subscription.',
+        nodes: [
+          ['Owning tenant', 'Type / tenant authority', 'identity', 18, 27, 'In the developer tenant, create a standard-billing container type. The configuring person needs the appropriate container-type owner or tenant administration authority.'],
+          ['Azure subscription', 'Owner or Contributor', 'billing', 18, 74, 'That same person also needs Owner or Contributor access to the Azure subscription and an available resource group. Entra consent does not supply Azure role access.'],
+          ['Attach billing', 'Both authorities required', 'shield', 53, 49, 'Use Attach billing in the SharePoint Embedded extension, or the documented administrative PowerShell procedure, to link the approved subscription and resource group.'],
+          ['Customer usage', 'Charged to developer', 'storage', 84, 49, 'Validate billing and register the type in consuming tenants. Usage in those customer tenants is charged to the developer under the standard model.']
+        ],
+        edges: [[0, 2, 'tenant authority'], [1, 2, 'Azure RBAC'], [2, 3, 'developer pays']]
+      },
+      {
+        message: 'Pass-through billing is activated by each customer, using that customer tenant and subscription.',
+        nodes: [
+          ['Registered type', 'directToCustomer', 'blueprint', 14, 49, 'Create a direct-to-customer type and register it in the consuming tenant. Do not attach developer-tenant billing for this model.'],
+          ['Customer administrator', 'Billing / Global Admin', 'person', 38, 49, 'The customer configuring billing needs Billing Administrator or Global Administrator, plus Owner or Contributor on its Azure subscription. Embedded Administrator alone is not enough.'],
+          ['Customer Azure', 'Activate billing', 'billing', 62, 49, 'In the Microsoft 365 admin center, activate SharePoint Embedded billing with the customer subscription and resource group. Verify the app state and pilot access.'],
+          ['Container creation', 'Valid initial billing', 'storage', 86, 49, 'Valid customer billing is required before initial use. Disconnecting previously linked billing blocks new container creation but is not a reliable way to revoke existing content access.']
+        ],
+        edges: [[0, 1, 'customer onboarding'], [1, 2, 'activate'], [2, 3, 'customer pays']]
+      },
+      {
+        message: 'Storage, archive, API transactions, and egress all contribute to consumption costs.',
+        nodes: [
+          ['Storage', 'Versions + recycle bin', 'storage', 16, 25, 'Storage includes more than visible files: documents, metadata, versions, recycle-bin content, and deleted containers can all contribute. Review retention before cleanup.'],
+          ['Archived storage', 'Cold is not free', 'clock', 16, 75, 'Archived containers use a lower-cost cold storage tier, not free storage. Plan the lifecycle and access requirements before archiving.'],
+          ['API transactions', 'Explicit Graph calls', 'api', 50, 25, 'API transactions are driven by explicit Graph calls from the app. Review request volume and changes caused by new releases.'],
+          ['Egress', 'Data leaving the platform', 'file', 50, 75, 'Exports and repeated downloads can drive egress, subject to documented exemptions. Check the current meter and feature terms rather than assuming fixed prices.'],
+          ['Cost analysis', 'Budgets and alerts', 'billing', 84, 49, 'In the linked Azure subscription, use Cost Management and Billing, then Cost analysis. Review available meter and app dimensions, and configure budgets and alerts.']
+        ],
+        edges: [[0, 4, 'storage usage'], [1, 4, 'archive usage'], [2, 4, 'request volume'], [3, 4, 'data transfers']]
+      },
+      {
+        message: 'An app write grant does not let a delegated Reader edit. A Writer can pass that role check.',
+        nodes: [
+          ['App permits writes', 'Graph + type grants', 'shield', 17, 49, 'Assume Graph permission, the app content-write grant, and billing are valid. For a delegated call, the user role still matters.'],
+          ['User is Reader', 'Edit not authorized', 'person', 53, 26, 'On the upper path, the user is a Reader. That role cannot edit content, even though the app has requested write access.'],
+          ['User is Writer', 'Edit may be authorized', 'person', 53, 74, 'On the lower path, a Writer can pass the content-edit role check, assuming the other resource policies also permit it.'],
+          ['File operation', 'Check failures by layer', 'file', 84, 49, 'For failures, inspect token validity for a four-oh-one, grants and user roles for a four-oh-three, and billing or trial limits when container creation is blocked. App-only calls are not constrained by either user role.']
+        ],
+        edges: [[0, 1, 'delegated'], [0, 2, 'delegated'], [1, 3, 'BLOCKED'], [2, 3, 'role permits']]
+      },
+      {
+        message: 'The web app demonstrates app-only access; the PowerShell lab compares both identity paths.',
+        nodes: [
+          ['Local web app', 'Private localhost UI', 'app', 17, 26, 'The local web app runs with npm start after four local environment values are configured. Its confidential backend keeps credentials and tokens out of the browser. Keep the port private and use test data.'],
+          ['App-only token', 'One shared app identity', 'key', 52, 26, 'All UI callers in that sample act as the owning app. Create a container and upload a small file, but do not mistake this for per-user production authorization.'],
+          ['PowerShell 5.1', 'Raw REST walkthrough', 'terminal', 17, 74, 'The PowerShell guide uses Windows PowerShell five point one. It exercises client credentials and a confidential authorization-code flow, including create, list, upload, and cleanup operations.'],
+          ['App or user token', 'Compare both paths', 'person', 52, 74, 'The delegated lab exercises user roles, while its app-only path acts as the application. Never put credentials or tokens into screenshots, recordings, or source control.'],
+          ['Microsoft Graph', 'Same resource model', 'api', 85, 49, 'Both labs call the same Graph resource model. They are test tools, not a complete production user-access design.']
+        ],
+        edges: [[0, 1, 'confidential backend'], [2, 3, 'confidential flows'], [1, 4, 'app-only'], [3, 4, 'app-only / delegated']]
+      },
+      {
+        message: 'Build deliberately across identity, access, tenant boundaries, and payment responsibility.',
+        nodes: [
+          ['Who is calling?', 'Identity', 'identity', 16, 25, 'First, identify the owning app and local service principals. Choose delegated or app-only access deliberately.'],
+          ['What may it do?', 'Authorization', 'shield', 16, 75, 'Second, consent the right Graph permissions, register type grants, and assign user container roles where delegated access is used.'],
+          ['Where is content?', 'Customer tenant', 'storage', 50, 25, 'Third, create the type in the owning tenant and containers in consuming tenants. Work with files using Graph DriveItems.'],
+          ['Who pays?', 'Billing model', 'billing', 50, 75, 'Fourth, decide trial, developer-paid, or customer-paid billing at type creation, configure the appropriate tenant billing, and monitor consumption.'],
+          ['Ready to build', 'Use the repository guides', 'app', 84, 49, 'The practical build order is app identity, type, applicable developer billing, customer consent and registration, applicable customer billing, then containers and files. Use the private trial guide for evaluation and the official end-to-end guide for production.']
+        ],
+        edges: [[0, 4, 'identify'], [1, 4, 'authorize'], [2, 4, 'store'], [3, 4, 'fund']]
+      }
+    ];
+    const iconPaths = {
+      identity: 'M12 3 3 7l9 4 9-4-9-4ZM3 12l9 4 9-4M3 17l9 4 9-4',
+      person: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a8 8 0 0 1 16 0v2',
+      api: 'm8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18',
+      storage: 'M3 7c0-5 18-5 18 0s-18 5-18 0Zm0 0v10c0 5 18 5 18 0V7M3 12c0 5 18 5 18 0',
+      billing: 'M4 4h16v16H4V4Zm4 4h8m-8 4h2m4 0h2m-8 4h2m4 0h2',
+      blueprint: 'M5 2h10l4 4v16H5V2Zm10 0v5h4M8 11h8m-8 4h8m-8 4h4',
+      app: 'M2 4h20v16H2V4Zm0 5h20M6 6h1m3 0h1m-4 7 3 2-3 2m6 0h4',
+      key: 'M14 8a5 5 0 1 1-2-4 5 5 0 0 1 2 4Zm-1 4 9 9m-3-3 2-2m-5-1 2-2',
+      shield: 'm12 2 9 4v6c0 5-9 10-9 10S3 17 3 12V6l9-4Zm-5 9 4 4 6-7',
+      file: 'M5 2h9l5 5v15H5V2Zm9 0v6h5M8 12h8m-8 4h8',
+      clock: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0ZM12 5v7l5 3',
+      tenant: 'M3 22V5l9-3 9 3v17M1 22h22M7 7h2m6 0h2M7 11h2m6 0h2M7 15h2m6 0h2m-7 7v-4h4v4',
+      terminal: 'M2 4h20v16H2V4Zm4 5 4 3-4 3m7 1h5'
+    };
     const slides = [...document.querySelectorAll('.slide')];
     const previous = document.querySelector('#previous');
     const next = document.querySelector('#next');
@@ -507,8 +1224,275 @@ Add-SPOContainerTypeBilling -ContainerTypeId &lt;type-id&gt; `
     const counter = document.querySelector('#counter');
     const reading = document.querySelector('#reading');
     const fullscreen = document.querySelector('#fullscreen');
+    const progress = document.querySelector('#progress-fill');
     let current = 0;
     let readingView = false;
+    let direction = 'next';
+    let touchStart = null;
+    const sceneSteps = slides.map(() => 0);
+    const sceneViews = [];
+    const svgNamespace = 'http://www.w3.org/2000/svg';
+    const mobileScenes = window.matchMedia('(max-width: 700px)');
+
+    function element(tag, className, text) {
+      const result = document.createElement(tag);
+      if (className) result.className = className;
+      if (text) result.textContent = text;
+      return result;
+    }
+
+    function svgElement(tag, attributes) {
+      const result = document.createElementNS(svgNamespace, tag);
+      Object.entries(attributes).forEach(([key, value]) => result.setAttribute(key, value));
+      return result;
+    }
+
+    function selectStep(slideIndex, step, interrupt = true) {
+      if (interrupt && (activeUtterance || voiceState !== 'idle')) stopVoice();
+      if (interrupt && readingView && current !== slideIndex) goTo(slideIndex);
+      const definition = sceneDefinitions[slideIndex];
+      sceneSteps[slideIndex] = Math.max(0, Math.min(definition.nodes.length - 1, step));
+      const selected = sceneSteps[slideIndex];
+      const view = sceneViews[slideIndex];
+      view.buttons.forEach((button, index) => button.setAttribute('aria-pressed', String(index === selected)));
+      view.paths.forEach((path, index) => path.classList.toggle('active-link', definition.edges[index][0] === selected || definition.edges[index][1] === selected));
+      view.number.textContent = `${String(selected + 1).padStart(2, '0')} / ${definition.nodes.length}`;
+      view.copy.textContent = definition.nodes[selected][5];
+      view.back.disabled = selected === 0;
+      view.forward.disabled = selected === definition.nodes.length - 1;
+    }
+
+    slides.forEach((slide, slideIndex) => {
+      const definition = sceneDefinitions[slideIndex];
+      const heading = slide.querySelector('h1, h2');
+      const details = element('details', 'slide-details');
+      details.append(element('summary', '', 'Detailed explanation and original examples'));
+      [...slide.children].forEach(child => {
+        if (child !== heading && !child.matches('.eyebrow, .sources, .hero-visual')) details.append(child);
+      });
+      slide.querySelector('.hero-visual')?.remove();
+      const figure = element('figure', 'scene');
+      const viewport = element('div', 'scene-viewport');
+      viewport.setAttribute('role', 'group');
+      viewport.setAttribute('aria-label', definition.message);
+      viewport.append(element('div', 'scene-floor'), element('span', 'scene-hint', 'Explore the objects / follow the connections'));
+      const links = svgElement('svg', { class: 'scene-links', viewBox: '0 0 1000 400', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+      const markerId = `arrow-${slideIndex}`;
+      const defs = svgElement('defs', {});
+      const marker = svgElement('marker', { id: markerId, viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' });
+      marker.append(svgElement('path', { d: 'M 0 0 L 10 5 L 0 10 Z', style: 'fill:#82c8ff;stroke:none;animation:none' }));
+      defs.append(marker);
+      links.append(defs);
+      const paths = definition.edges.map(([, , label]) => {
+        const path = svgElement('path', { 'marker-end': `url(#${markerId})`, 'vector-effect': 'non-scaling-stroke' });
+        if (label === 'BLOCKED') path.classList.add('blocked-link');
+        links.append(path);
+        return path;
+      });
+      viewport.append(links);
+      const edgeLabels = definition.edges.map(([, , text]) => {
+        const label = element('span', 'scene-edge-label', text);
+        label.setAttribute('aria-hidden', 'true');
+        viewport.append(label);
+        return label;
+      });
+      const buttons = definition.nodes.map(([label, sublabel, icon], step) => {
+        const button = element('button', 'scene-node');
+        button.type = 'button';
+        button.dataset.kind = icon;
+        button.setAttribute('aria-label', `${step + 1}. ${label}: ${sublabel}`);
+        const solid = element('span', 'node-solid');
+        solid.setAttribute('aria-hidden', 'true');
+        const svg = svgElement('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+        svg.append(svgElement('path', { d: iconPaths[icon] }));
+        solid.append(svg);
+        button.append(solid, element('strong', '', label), element('small', '', sublabel));
+        button.addEventListener('click', () => selectStep(slideIndex, step));
+        viewport.append(button);
+        return button;
+      });
+      function positionScene() {
+        const isChain = definition.nodes.length === 4 && definition.nodes.every(node => node[4] === definition.nodes[0][4]);
+        const mobileChain = [[24, 24], [76, 24], [76, 73], [24, 73]];
+        const positions = definition.nodes.map((node, index) => mobileScenes.matches && isChain ? mobileChain[index] : [node[3], node[4]]);
+        buttons.forEach((button, index) => {
+          button.style.setProperty('--x', `${positions[index][0]}%`);
+          button.style.setProperty('--y', `${positions[index][1]}%`);
+        });
+        definition.edges.forEach(([from, to], index) => {
+          const x1 = positions[from][0] * 10;
+          const y1 = positions[from][1] * 4 - 20;
+          const x2 = positions[to][0] * 10;
+          const y2 = positions[to][1] * 4 - 20;
+          const distance = Math.hypot(x2 - x1, y2 - y1);
+          const inset = Math.min(70, distance / 3);
+          const dx = (x2 - x1) / distance * inset;
+          const dy = (y2 - y1) / distance * inset;
+          paths[index].setAttribute('d', `M${x1 + dx},${y1 + dy} L${x2 - dx},${y2 - dy}`);
+          edgeLabels[index].style.left = `${(x1 + x2) / 20}%`;
+          edgeLabels[index].style.top = `${((y1 + y2) / 2 - 12) / 4}%`;
+        });
+      }
+      mobileScenes.addEventListener('change', positionScene);
+      positionScene();
+      const caption = element('figcaption', 'scene-caption');
+      const number = element('span', 'step-number');
+      const copy = element('p', 'step-copy');
+      const captionId = `scene-caption-${slideIndex}`;
+      copy.id = captionId;
+      buttons.forEach(button => button.setAttribute('aria-describedby', captionId));
+      const controls = element('div', 'step-controls');
+      controls.setAttribute('aria-label', 'Diagram steps');
+      const back = element('button', '', 'Back');
+      const forward = element('button', '', 'Next step');
+      back.type = forward.type = 'button';
+      back.addEventListener('click', () => selectStep(slideIndex, sceneSteps[slideIndex] - 1));
+      forward.addEventListener('click', () => selectStep(slideIndex, sceneSteps[slideIndex] + 1));
+      controls.append(back, forward);
+      caption.append(number, copy, controls);
+      figure.append(viewport, caption);
+      const takeaway = element('p', 'callout', definition.message);
+      const transcript = element('details', 'slide-details transcript');
+      transcript.append(element('summary', '', 'Voiceover transcript'));
+      transcript.append(element('p', '', definition.message));
+      definition.nodes.forEach(node => transcript.append(element('p', '', `${node[0]}. ${node[5]}`)));
+      heading.after(takeaway, figure, details, transcript);
+      sceneViews.push({ buttons, paths, number, copy, back, forward });
+      selectStep(slideIndex, 0, false);
+    });
+    document.body.classList.add('visual-deck');
+
+    const narrate = document.querySelector('#narrate');
+    const pauseVoice = document.querySelector('#pause-voice');
+    const stopVoiceButton = document.querySelector('#stop-voice');
+    const voiceSelect = document.querySelector('#voice');
+    const rateSelect = document.querySelector('#rate');
+    const voiceStatus = document.querySelector('#voice-status');
+    const speech = window.speechSynthesis;
+    const speechSupported = Boolean(speech && window.SpeechSynthesisUtterance);
+    let activeUtterance = null;
+    let voiceState = 'idle';
+    let startTimer = null;
+    let englishVoices = [];
+    let endedWhilePaused = false;
+
+    function setVoiceState(state, message) {
+      voiceState = state;
+      pauseVoice.disabled = state !== 'playing' && state !== 'paused';
+      stopVoiceButton.disabled = state === 'idle';
+      narrate.textContent = state === 'idle' ? 'Play voiceover' : 'Restart voiceover';
+      pauseVoice.textContent = state === 'paused' ? 'Resume' : 'Pause';
+      voiceStatus.textContent = message;
+    }
+
+    function stopVoice(message = 'Voiceover stopped. Press Play to narrate this slide.') {
+      clearTimeout(startTimer);
+      activeUtterance = null;
+      endedWhilePaused = false;
+      if (speechSupported) speech.cancel();
+      setVoiceState('idle', message);
+    }
+
+    function speakStep() {
+      const slideIndex = current;
+      const step = sceneSteps[slideIndex];
+      const definition = sceneDefinitions[slideIndex];
+      selectStep(slideIndex, step, false);
+      const utterance = new SpeechSynthesisUtterance(`${step === 0 ? definition.message + ' ' : ''}${definition.nodes[step][5]}`);
+      utterance.lang = 'en-US';
+      utterance.rate = Number(rateSelect.value);
+      const voice = englishVoices.find(item => item.voiceURI === voiceSelect.value);
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+      }
+      activeUtterance = utterance;
+      setVoiceState('starting', `Slide ${slideIndex + 1}, step ${step + 1} of ${definition.nodes.length}. Starting voiceover...`);
+      utterance.onstart = () => {
+        if (activeUtterance !== utterance) return;
+        clearTimeout(startTimer);
+        setVoiceState('playing', `Narrating slide ${slideIndex + 1}: ${definition.nodes[step][0]}`);
+      };
+      utterance.onerror = event => {
+        if (activeUtterance !== utterance) return;
+        stopVoice(`Voiceover unavailable (${event.error}). Choose an installed English voice or use the transcript.`);
+      };
+      utterance.onend = () => {
+        if (activeUtterance !== utterance) return;
+        clearTimeout(startTimer);
+        if (voiceState === 'paused') {
+          endedWhilePaused = true;
+          return;
+        }
+        activeUtterance = null;
+        if (step < definition.nodes.length - 1) {
+          sceneSteps[slideIndex] = step + 1;
+          speakStep();
+        } else if (document.querySelector('#auto-next').checked && current < slides.length - 1 && !readingView) {
+          goTo(current + 1);
+          sceneSteps[current] = 0;
+          speakStep();
+        } else {
+          setVoiceState('idle', `Slide ${slideIndex + 1} voiceover complete.`);
+        }
+      };
+      startTimer = setTimeout(() => {
+        if (activeUtterance === utterance) stopVoice('The speech engine did not start. Choose an installed English voice or use the transcript.');
+      }, 10000);
+      try {
+        speech.speak(utterance);
+      } catch (error) {
+        stopVoice(`Voiceover could not start (${error.message}). Use the transcript or choose another voice.`);
+      }
+    }
+
+    function loadVoices() {
+      const selected = voiceSelect.value;
+      englishVoices = speech.getVoices().filter(voice => /^en(?:-|_|\b)/i.test(voice.lang));
+      voiceSelect.replaceChildren(new Option('Browser default (English)', ''));
+      englishVoices.forEach(voice => voiceSelect.append(new Option(`${voice.name}${voice.localService ? ' (local)' : ' (online)'}`, voice.voiceURI)));
+      if (englishVoices.some(voice => voice.voiceURI === selected)) voiceSelect.value = selected;
+    }
+    if (speechSupported) {
+      loadVoices();
+      speech.addEventListener('voiceschanged', loadVoices);
+      narrate.addEventListener('click', () => {
+        stopVoice();
+        sceneSteps[current] = 0;
+        speakStep();
+      });
+      pauseVoice.addEventListener('click', () => {
+        if (voiceState === 'paused') {
+          speech.resume();
+          setVoiceState('playing', `Narrating slide ${current + 1}.`);
+          if (endedWhilePaused) {
+            endedWhilePaused = false;
+            activeUtterance.onend();
+          }
+        } else if (voiceState === 'playing') {
+          speech.pause();
+          setVoiceState('paused', 'Voiceover paused.');
+        }
+      });
+      stopVoiceButton.addEventListener('click', () => stopVoice());
+      voiceSelect.addEventListener('change', () => stopVoice('Voice changed. Press Play to restart this slide.'));
+      rateSelect.addEventListener('change', () => stopVoice('Speed changed. Press Play to restart this slide.'));
+      window.addEventListener('pagehide', () => stopVoice());
+    } else {
+      narrate.disabled = pauseVoice.disabled = stopVoiceButton.disabled = voiceSelect.disabled = rateSelect.disabled = true;
+      document.querySelector('#auto-next').disabled = true;
+      voiceStatus.textContent = 'This browser has no speech synthesis. Each slide includes a voiceover transcript.';
+    }
+    document.querySelector('.voice-controls').hidden = false;
+    let closedForPrint = [];
+    window.addEventListener('beforeprint', () => {
+      stopVoice();
+      closedForPrint = [...document.querySelectorAll('.slide-details:not([open])')];
+      closedForPrint.forEach(details => { details.open = true; });
+    });
+    window.addEventListener('afterprint', () => {
+      closedForPrint.forEach(details => { details.open = false; });
+    });
 
     slides.forEach((slide, index) => {
       const option = document.createElement('option');
@@ -524,14 +1508,23 @@ Add-SPOContainerTypeBilling -ContainerTypeId &lt;type-id&gt; `
     }
 
     function render(focus = false) {
+      if (activeUtterance || voiceState !== 'idle') stopVoice();
       slides.forEach((slide, index) => { slide.hidden = !readingView && index !== current; });
+      if (readingView) document.querySelectorAll('.slide-details:not(.transcript)').forEach(details => { details.open = true; });
       document.body.classList.toggle('presenting', !readingView);
       previous.disabled = current === 0;
       next.disabled = current === slides.length - 1;
       jump.value = String(current);
       counter.textContent = `${current + 1} / ${slides.length}`;
+      progress.style.width = `${((current + 1) / slides.length) * 100}%`;
       reading.setAttribute('aria-pressed', String(readingView));
       reading.textContent = readingView ? 'Slide view' : 'Reading view';
+      if (!readingView) {
+        const active = slides[current];
+        active.classList.remove('arrive-next', 'arrive-previous');
+        void active.offsetWidth;
+        active.classList.add(direction === 'next' ? 'arrive-next' : 'arrive-previous');
+      }
       if (focus) {
         slides[current].querySelector('h1, h2').focus({ preventScroll: true });
         slides[current].scrollIntoView({ block: 'start' });
@@ -539,6 +1532,7 @@ Add-SPOContainerTypeBilling -ContainerTypeId &lt;type-id&gt; `
     }
 
     function goTo(index) {
+      direction = index < current ? 'previous' : 'next';
       current = Math.max(0, Math.min(slides.length - 1, index));
       if (location.hash !== `#${slides[current].id}`) {
         history.pushState(null, '', `#${slides[current].id}`);
@@ -568,8 +1562,14 @@ Add-SPOContainerTypeBilling -ContainerTypeId &lt;type-id&gt; `
     document.addEventListener('fullscreenchange', () => {
       fullscreen.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
     });
-    window.addEventListener('hashchange', () => { current = indexFromHash(); render(true); });
-    window.addEventListener('popstate', () => { current = indexFromHash(); render(true); });
+    function syncFromHistory() {
+      const nextIndex = indexFromHash();
+      direction = nextIndex < current ? 'previous' : 'next';
+      current = nextIndex;
+      render(true);
+    }
+    window.addEventListener('hashchange', syncFromHistory);
+    window.addEventListener('popstate', syncFromHistory);
     document.addEventListener('keydown', event => {
       if (readingView || event.altKey || event.ctrlKey || event.metaKey ||
           event.target.closest('button, select, input, textarea, a, [contenteditable]')) return;
@@ -583,6 +1583,22 @@ Add-SPOContainerTypeBilling -ContainerTypeId &lt;type-id&gt; `
         goTo(destinations[event.key]);
       }
     });
+    document.addEventListener('touchstart', event => {
+      if (event.touches.length === 1) touchStart = [event.touches[0].clientX, event.touches[0].clientY];
+    }, { passive: true });
+    document.addEventListener('touchend', event => {
+      if (!touchStart || readingView || event.target.closest('a, button, select, input, textarea')) {
+        touchStart = null;
+        return;
+      }
+      const [startX, startY] = touchStart;
+      const deltaX = event.changedTouches[0].clientX - startX;
+      const deltaY = event.changedTouches[0].clientY - startY;
+      if (Math.abs(deltaX) > 55 && Math.abs(deltaX) > Math.abs(deltaY) * 1.25) {
+        goTo(current + (deltaX < 0 ? 1 : -1));
+      }
+      touchStart = null;
+    }, { passive: true });
     current = indexFromHash();
     document.querySelector('nav').hidden = false;
     render();
